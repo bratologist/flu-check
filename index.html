@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>流感公費藥劑檢定</title>
+<meta name="claude:search" content="輸入性別、年齡或生日、身高、體重，計算BMI並判定是否符合公費流感抗病毒藥劑的年齡或肥胖條件。支援西元與民國生日，附兒少BMI第95百分位表。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 單欄表單 → 判定結果 → 對照表 */
+:root{--bg:#f1f5f6;--card:#fff;--fg:#14262e;--mute:#566a73;--line:#cbd8dd;--accent:#0b6e79;--on:#fff;--yes:#126b3a;--yesbg:#e2f4e8;--no:#8a4b08;--nobg:#fdf0dc;--font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f191d;--card:#172429;--fg:#e4eef1;--mute:#9bb0b8;--line:#2f434b;--accent:#5cc4cd;--on:#06272b;--yes:#7fdca4;--yesbg:#123524;--no:#f2bd74;--nobg:#3a2a12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f191d;--card:#172429;--fg:#e4eef1;--mute:#9bb0b8;--line:#2f434b;--accent:#5cc4cd;--on:#06272b;--yes:#7fdca4;--yesbg:#123524;--no:#f2bd74;--nobg:#3a2a12;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--font);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:520px;margin:0 auto;padding-block:24px 40px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.4rem;margin:0}p{margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+form{display:flex;flex-direction:column;gap:12px}
+label,legend{font-weight:600;display:block;padding:0}
+small{color:var(--mute);display:block;font-weight:400}
+input:not([type=radio]){width:100%;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+fieldset{border:0;margin:0;padding:0}fieldset label{display:inline-block;margin-right:20px;font-weight:400}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row>*{min-width:0}
+button{font:inherit;font-weight:700;padding:10px;border:0;border-radius:6px;background:var(--accent);color:var(--on);cursor:pointer}
+button.alt{background:none;border:1px solid var(--line);color:var(--fg);font-weight:400}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#out{display:flex;flex-direction:column;gap:8px}
+#out.yes{background:var(--yesbg);border-color:var(--yes)}#out.no{background:var(--nobg);border-color:var(--no)}
+.verdict{font-size:1.3rem;font-weight:700}.yes .verdict{color:var(--yes)}.no .verdict,.err{color:var(--no)}
+.bmi{font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+table{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:3px}summary{cursor:pointer;font-weight:600}
+</style>
+<main>
+<h1>公費流感抗病毒藥劑檢定</h1>
+<form id="f" class="card" novalidate>
+<fieldset><legend>性別<small>未滿18歲必填（未滿5歲可不填）</small></legend><label><input type="radio" name="sex" value="m"> 男</label><label><input type="radio" name="sex" value="f"> 女</label></fieldset>
+<label for="age">年齡或出生日期<small>例：8、8歲5個月、8個月、2018/3/5、20180305、107/3/5、民國107年3月5日</small><input id="age" autocomplete="off"></label>
+<small>未滿5歲或65歲以上直接符合，身高體重可不填。</small>
+<div class="row"><label for="h">身高（公分）<input id="h" inputmode="decimal" autocomplete="off"></label><label for="w">體重（公斤）<input id="w" inputmode="decimal" autocomplete="off"></label></div>
+<button type="submit">檢定</button><button type="reset" class="alt">清除，下一位</button>
+</form>
+<section id="out" class="card" aria-live="polite" hidden></section>
+<details class="card"><summary>BMI第95百分位對照表（未滿18歲）</summary><table><thead><tr><th>年齡</th><th>男</th><th>女</th></tr></thead><tbody id="tb"></tbody></table></details>
+<small>本工具只檢查「年齡」與「肥胖（BMI）」兩項。公費用藥另須有類流感症狀並經醫師評估；孕婦及產後兩週內、重大傷病、免疫不全、流感高風險慢性病、住院等其他條件也可能符合。非本國籍者另有居留證等規定。實際以疾管署最新公告為準。輸入的資料只在本機計算，不會儲存或傳送。</small>
+</main>
+<script>
+const M=[15.8,19.9,19.2,18.5,18.3,18,17.8,17.7,17.6,17.6,17.7,18,18.5,19.2,20.3,21.2,21.6,22,22.3,22.5,22.7,22.9,23.2,23.5,23.9,24.2,24.5,24.8,25,25.2,25.4,25.5,25.6,25.6,25.6,25.6];
+const F=[15.5,19.6,19,18.2,18.1,17.9,17.8,17.8,17.9,18,18.1,18.3,18.8,19.2,19.6,20.3,20.7,21,21.3,21.6,22,22.3,22.7,23.1,23.5,23.9,24.3,24.6,24.9,25.1,25.2,25.3,25.3,25.3,25.3,25.3];
+function makeDate(y,m,d){const t=new Date(y,m-1,d);return t.getFullYear()===y&&t.getMonth()===m-1&&t.getDate()===d?{y,m,d}:null}
+function parseAge(raw,ref){
+ let s=raw.normalize('NFKC').replace(/\s/g,'').replace(/足?歲$/,'歲');
+ const bad={error:'看不懂這個年齡或日期，請參考欄位下方的範例。'};
+ let m;
+ if((m=s.match(/^(\d{1,3})(歲)?$/)))return +m[1]>130?bad:{years:+m[1],months:null};
+ if((m=s.match(/^(\d{1,3})(?:歲|y)(?:又|零)?(\d{1,2})(?:個月|月|m)$/i)))return +m[2]>11||+m[1]>130?{error:'月數請輸入0到11。'}:{years:+m[1],months:+m[2]};
+ if((m=s.match(/^(\d{1,3})(?:個月|m)$/i)))return {years:Math.floor(m[1]/12),months:m[1]%12};
+ let roc=/^(中華)?民國/.test(s),ad=/^(西元|公元)/.test(s);
+ s=s.replace(/^(中華民國|民國|西元|公元)/,'');
+ m=s.match(/^(\d{2,4})[年\/.\-](\d{1,2})[月\/.\-](\d{1,2})日?$/)||s.match(/^(\d{2,4})(\d{2})(\d{2})$/);
+ if(!m)return bad;
+ let y=+m[1];
+ if(roc||(!ad&&m[1].length<4))y+=1911;
+ const b=makeDate(y,+m[2],+m[3]);
+ if(!b||y<1880)return {error:'這個日期不存在，請檢查年月日。'};
+ let n=(ref.y-b.y)*12+ref.m-b.m-(ref.d<b.d?1:0);
+ if(n<0)return {error:'出生日期晚於今天。'};
+ return {years:Math.floor(n/12),months:n%12,birth:b,yearDiff:ref.y-b.y};
+}
+function judge(a,sex,h,w){
+ const bmi=h&&w?Math.round(w/(h/100)**2*10+1e-9)/10:null;
+ const byAge=a.birth?(a.yearDiff<6||a.yearDiff>=65):(a.years<5||a.years>=65);
+ const r={bmi,byAge,notes:[]};
+ if(bmi===null){r.byBmi=null;r.rule='未填身高體重，年齡已符合，不需判定'}
+ else if(a.years>=18){r.limit=30;r.byBmi=bmi>=30;r.rule='18歲以上需 BMI ≥ 30';
+ }
+ else if(sex){
+  const t=sex==='m'?M:F, i=a.years*2+(a.months>=6?1:0);
+  r.limit=t[i];r.byBmi=bmi>t[i];
+  r.rule=(sex==='m'?'男':'女')+' '+(i/2)+' 歲第95百分位為 '+t[i].toFixed(1)+'，需超過此值';
+  if(bmi===t[i])r.notes.push('BMI 剛好等於第95百分位。對照表定義肥胖為「≥」，疾管署寫「超過」，本工具依「超過」判定，請由醫師確認。');
+  if(a.months===null&&(bmi>t[i])!==(bmi>t[i+1]))r.notes.push('只填整數歲時以 '+a.years+'.0 歲查表。若已滿 '+a.years+' 歲6個月，結果會不同，請改填出生日期或幾歲幾個月。');
+ }
+ else{r.byBmi=null;r.rule='未選性別，年齡已符合，不需判定'}
+ if(!a.birth&&!byAge&&(a.years===5||a.years===64))r.notes.push('年齡條件是用「給藥年減出生年」計算（小於6或65以上），請改填出生日期確認。');
+ return r;
+}
+if(typeof document!=='undefined'){
+const $=id=>document.getElementById(id);
+$('tb').innerHTML=M.map((v,i)=>`<tr><td>${i/2}</td><td>${v.toFixed(1)}</td><td>${F[i].toFixed(1)}</td></tr>`).join('');
+const out=$('out');
+function show(cls,html){out.className='card '+cls;out.innerHTML=html;out.hidden=false;out.scrollIntoView({block:'nearest'})}
+const fail=t=>show('','<p class="err">'+t+'</p>');
+$('f').addEventListener('input',()=>out.hidden=true);
+$('f').addEventListener('reset',()=>{out.hidden=true});
+$('f').addEventListener('submit',e=>{
+ e.preventDefault();
+ const num=id=>Number($(id).value.normalize('NFKC').trim()), h=num('h'), w=num('w');
+ const t=new Date();
+ const a=parseAge($('age').value,{y:t.getFullYear(),m:t.getMonth()+1,d:t.getDate()});
+ if(a.error)return fail(a.error);
+ const direct=judge(a).byAge, hv=$('h').value.trim(), wv=$('w').value.trim();
+ if((!direct||hv)&&!(h>=30&&h<=250))return fail('身高請輸入公分（30到250）。');
+ if((!direct||wv)&&!(w>=1&&w<=400))return fail('體重請輸入公斤（1到400）。');
+ const sex=(document.querySelector('[name=sex]:checked')||{}).value;
+ if(!direct&&a.years<18&&!sex)return fail('未滿18歲請選擇性別。');
+ const r=judge(a,sex,h,w), ok=r.byAge||r.byBmi;
+ const age=a.years+' 歲'+(a.months===null?'':' '+a.months+' 個月');
+ const b=a.birth?`（生日 西元${a.birth.y}/${a.birth.m}/${a.birth.d}，民國${a.birth.y-1911}年）`:'';
+ show(ok?'yes':'no',`<p class="verdict">${ok?'✓ 符合公費用藥對象':'✗ 年齡與BMI條件皆不符合'}</p><p class="bmi">BMI ${r.bmi===null?'—':r.bmi.toFixed(1)}</p><p>年齡：${age}${b}</p><p>年齡條件（未滿5歲或65歲以上）：<b>${r.byAge?'符合':'不符合'}</b></p><p>肥胖條件：<b>${r.byBmi===null?'未判定':r.byBmi?'符合':'不符合'}</b><small>${r.rule}</small></p>${r.notes.map(n=>'<p>⚠ '+n+'</p>').join('')}<small>${ok?'須有類流感症狀並經醫師評估後開立。':'請再確認是否符合其他公費條件（見頁面下方）。'}</small>`);
+});
+}
+</script>
+</body></html>
